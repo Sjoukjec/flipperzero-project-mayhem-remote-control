@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0a0a">
+<title>Mayhem Remote</title>
+<link rel="manifest" href="manifest.json">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+:root {
+  --bg: #0a0a0a; --surface: #1a1a1a; --surface2: #252525;
+  --text: #e0e0e0; --text-dim: #888; --accent: #ff6b35;
+  --red: #e74c3c; --green: #2ecc71; --blue: #3498db;
+  --radius: 14px; --safe-top: env(safe-area-inset-top);
+}
+html, body {
+  height: 100%; background: var(--bg); color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro', sans-serif;
+  overflow: hidden; touch-action: manipulation;
+}
+body { padding-top: var(--safe-top); display: flex; flex-direction: column; }
+
+/* Header */
+.header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 16px; flex-shrink: 0;
+}
+.header h1 { font-size: 18px; font-weight: 700; }
+.header h1 span { color: var(--accent); }
+.status { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-dim); }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+.status-dot.connected { background: var(--green); }
+
+/* Profile selector */
+.profile-bar {
+  display: flex; gap: 8px; padding: 0 16px 8px; flex-shrink: 0; overflow-x: auto;
+  scrollbar-width: none;
+}
+.profile-bar::-webkit-scrollbar { display: none; }
+.profile-chip {
+  flex-shrink: 0; padding: 6px 14px; border-radius: 20px;
+  background: var(--surface); border: 1.5px solid transparent;
+  font-size: 13px; font-weight: 600; color: var(--text-dim);
+  cursor: pointer; transition: all 0.15s;
+}
+.profile-chip.active { border-color: var(--accent); color: var(--accent); background: #ff6b3515; }
+
+/* Tabs */
+.tabs {
+  display: flex; gap: 0; padding: 0 16px 8px; flex-shrink: 0;
+}
+.tab {
+  flex: 1; padding: 8px; text-align: center; font-size: 13px; font-weight: 600;
+  color: var(--text-dim); border-bottom: 2px solid transparent; cursor: pointer;
+  transition: all 0.15s;
+}
+.tab.active { color: var(--accent); border-color: var(--accent); }
+
+/* Remote layout */
+.remote-container { flex: 1; overflow-y: auto; padding: 0 16px 16px; }
+
+/* Power row */
+.power-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+
+/* Button base */
+.btn {
+  display: flex; align-items: center; justify-content: center;
+  background: var(--surface); border: none; border-radius: var(--radius);
+  color: var(--text); font-size: 14px; font-weight: 600;
+  cursor: pointer; transition: all 0.1s; user-select: none;
+  -webkit-user-select: none;
+}
+.btn:active { transform: scale(0.92); background: var(--surface2); }
+.btn svg { width: 24px; height: 24px; fill: currentColor; }
+
+/* Power button */
+.btn-power {
+  width: 56px; height: 56px; border-radius: 50%;
+  background: var(--red); color: white; font-size: 11px;
+}
+.btn-power:active { background: #c0392b; }
+.btn-power svg { width: 28px; height: 28px; }
+
+/* Input button */
+.btn-input {
+  padding: 12px 20px; background: var(--blue); color: white;
+}
+.btn-input:active { background: #2980b9; }
+
+/* Volume / Channel columns */
+.control-area {
+  display: grid; grid-template-columns: 60px 1fr 60px;
+  gap: 12px; align-items: center; margin-bottom: 16px;
+}
+
+/* Volume/Channel strip */
+.strip { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.strip-label { font-size: 10px; color: var(--text-dim); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+.btn-strip {
+  width: 52px; height: 48px; border-radius: 12px;
+}
+
+/* D-Pad */
+.dpad {
+  display: grid; grid-template-columns: 60px 72px 60px; grid-template-rows: 52px 60px 52px;
+  gap: 4px; justify-items: center; align-items: center; justify-content: center;
+}
+.btn-dpad { width: 56px; height: 48px; border-radius: 12px; }
+.btn-ok {
+  width: 68px; height: 56px; border-radius: 50%;
+  background: var(--accent); color: white; font-size: 16px; font-weight: 800;
+}
+.btn-ok:active { background: #e55a25; }
+
+/* Bottom buttons row */
+.bottom-row {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 8px; margin-top: 12px;
+}
+.btn-bottom { padding: 14px 8px; font-size: 12px; border-radius: 12px; }
+
+/* Mute button */
+.btn-mute { background: #8e44ad; color: white; }
+.btn-mute:active { background: #7d3c98; }
+
+/* Macro tab */
+.macro-list { display: flex; flex-direction: column; gap: 10px; }
+.macro-card {
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--surface); border-radius: var(--radius);
+  padding: 16px; cursor: pointer; transition: all 0.1s;
+}
+.macro-card:active { transform: scale(0.97); background: var(--surface2); }
+.macro-name { font-size: 15px; font-weight: 600; }
+.macro-desc { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+.macro-icon { font-size: 28px; }
+
+/* Tab content visibility */
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* Toast notification */
+.toast {
+  position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%);
+  background: var(--surface2); color: var(--accent); padding: 10px 20px;
+  border-radius: 20px; font-size: 13px; font-weight: 600;
+  opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 100;
+}
+.toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <h1><span>&#x1f47b;</span> Mayhem</h1>
+  <div class="status">
+    <div class="status-dot" id="statusDot"></div>
+    <span id="statusText">Connecting...</span>
+  </div>
+</div>
+
+<!-- Profile selector -->
+<div class="profile-bar" id="profileBar">
+  <div class="profile-chip active" data-profile="LivingRoom_Sony">Living Room</div>
+  <div class="profile-chip" data-profile="Bedroom_Samsung">Bedroom</div>
+  <div class="profile-chip" data-profile="InLaws_LG">In-Laws</div>
+</div>
+
+<!-- Tabs -->
+<div class="tabs">
+  <div class="tab active" data-tab="remote">Remote</div>
+  <div class="tab" data-tab="macros">Macros</div>
+</div>
+
+<!-- Remote Tab -->
+<div class="remote-container">
+  <div class="tab-content active" id="tab-remote">
+
+    <!-- Power + Input row -->
+    <div class="power-row">
+      <button class="btn btn-input" data-btn="Input">INPUT</button>
+      <button class="btn btn-power" data-btn="Power">
+        <svg viewBox="0 0 24 24"><path d="M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42A6.92 6.92 0 0119 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.05.88-3.89 2.29-5.17L5.88 5.46A8.96 8.96 0 003 12c0 4.97 4.03 9 9 9s9-4.03 9-9a8.96 8.96 0 00-3.17-6.83z"/></svg>
+      </button>
+    </div>
+
+    <!-- Volume + D-Pad + Channel -->
+    <div class="control-area">
+      <!-- Volume -->
+      <div class="strip">
+        <div class="strip-label">VOL</div>
+        <button class="btn btn-strip" data-btn="Vol_up">+</button>
+        <button class="btn btn-strip btn-mute" data-btn="Mute">
+          <svg viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M16.5 12A4.5 4.5 0 0014 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.796 8.796 0 0021 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 003.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z" fill="white"/></svg>
+        </button>
+        <button class="btn btn-strip" data-btn="Vol_dn">-</button>
+      </div>
+
+      <!-- D-Pad -->
+      <div class="dpad">
+        <div></div>
+        <button class="btn btn-dpad" data-btn="Up">
+          <svg viewBox="0 0 24 24"><path d="M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z"/></svg>
+        </button>
+        <div></div>
+        <button class="btn btn-dpad" data-btn="Left">
+          <svg viewBox="0 0 24 24"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+        </button>
+        <button class="btn btn-ok" data-btn="OK">OK</button>
+        <button class="btn btn-dpad" data-btn="Right">
+          <svg viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+        </button>
+        <div></div>
+        <button class="btn btn-dpad" data-btn="Down">
+          <svg viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>
+        </button>
+        <div></div>
+      </div>
+
+      <!-- Channels -->
+      <div class="strip">
+        <div class="strip-label">CH</div>
+        <button class="btn btn-strip" data-btn="Ch_next">+</button>
+        <div style="height:48px"></div>
+        <button class="btn btn-strip" data-btn="Ch_prev">-</button>
+      </div>
+    </div>
+
+    <!-- Bottom row: Menu, Home, Back, Settings -->
+    <div class="bottom-row">
+      <button class="btn btn-bottom" data-btn="Menu">Menu</button>
+      <button class="btn btn-bottom" data-btn="Home">Home</button>
+      <button class="btn btn-bottom" data-btn="Back">Back</button>
+      <button class="btn btn-bottom" data-btn="Settings">Settings</button>
+    </div>
+  </div>
+
+  <!-- Macros Tab -->
+  <div class="tab-content" id="tab-macros">
+    <div class="macro-list">
+      <div class="macro-card" data-macro="Paw_Patrol_Time">
+        <div>
+          <div class="macro-name">Paw Patrol Time</div>
+          <div class="macro-desc">Power on, switch input, navigate to show</div>
+        </div>
+        <div class="macro-icon">&#x1f43e;</div>
+      </div>
+      <div class="macro-card" data-macro="Chaos_Mode">
+        <div>
+          <div class="macro-name">Chaos Mode</div>
+          <div class="macro-desc">Random volume, input switches, mild haunting</div>
+        </div>
+        <div class="macro-icon">&#x1f47b;</div>
+      </div>
+      <div class="macro-card" data-macro="Movie_Night">
+        <div>
+          <div class="macro-name">Movie Night</div>
+          <div class="macro-desc">Power on, HDMI 2, set volume to 25</div>
+        </div>
+        <div class="macro-icon">&#x1f3ac;</div>
+      </div>
+      <div class="macro-card" data-macro="Bedtime">
+        <div>
+          <div class="macro-name">Bedtime</div>
+          <div class="macro-desc">Gradually lower volume, then power off</div>
+        </div>
+        <div class="macro-icon">&#x1f319;</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+(function() {
+  'use strict';
+
+  // --- Config ---
+  const API_BASE = window.location.origin; // ESP32 serves this page
+  let currentProfile = 'LivingRoom_Sony';
+  let isConnected = false;
+
+  // --- DOM refs ---
+  const statusDot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+  const toast = document.getElementById('toast');
+  const profileBar = document.getElementById('profileBar');
+
+  // --- Connection status ---
+  function setConnected(connected) {
+    isConnected = connected;
+    statusDot.classList.toggle('connected', connected);
+    statusText.textContent = connected ? 'Connected' : 'Disconnected';
+  }
+
+  // --- Toast ---
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 1200);
+  }
+
+  // --- Haptic feedback ---
+  function haptic() {
+    if(navigator.vibrate) navigator.vibrate(15);
+  }
+
+  // --- API calls ---
+  async function sendCommand(endpoint, data) {
+    try {
+      const resp = await fetch(API_BASE + endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if(resp.ok) {
+        setConnected(true);
+        return await resp.json();
+      } else {
+        throw new Error('HTTP ' + resp.status);
+      }
+    } catch(e) {
+      setConnected(false);
+      showToast('Connection lost');
+      console.error('API error:', e);
+      return null;
+    }
+  }
+
+  async function pressButton(buttonName) {
+    haptic();
+    showToast(buttonName);
+    return sendCommand('/api/ir/press', {
+      profile: currentProfile,
+      button: buttonName,
+    });
+  }
+
+  async function runMacro(macroName) {
+    haptic();
+    showToast('Running: ' + macroName);
+    return sendCommand('/api/macro/run', {
+      macro: macroName,
+    });
+  }
+
+  async function switchProfile(profileName) {
+    currentProfile = profileName;
+    haptic();
+    showToast('TV: ' + profileName);
+    return sendCommand('/api/profile/switch', {
+      profile: profileName,
+    });
+  }
+
+  // --- Health check ---
+  async function checkConnection() {
+    try {
+      const resp = await fetch(API_BASE + '/api/status', { method: 'GET' });
+      setConnected(resp.ok);
+    } catch(e) {
+      setConnected(false);
+    }
+  }
+
+  // --- Event listeners ---
+
+  // Remote buttons
+  document.querySelectorAll('[data-btn]').forEach(btn => {
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      pressButton(btn.dataset.btn);
+    });
+  });
+
+  // Profile chips
+  profileBar.addEventListener('click', (e) => {
+    const chip = e.target.closest('.profile-chip');
+    if(!chip) return;
+    document.querySelectorAll('.profile-chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    switchProfile(chip.dataset.profile);
+  });
+
+  // Tabs
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+    });
+  });
+
+  // Macro cards
+  document.querySelectorAll('.macro-card').forEach(card => {
+    card.addEventListener('click', () => {
+      runMacro(card.dataset.macro);
+    });
+  });
+
+  // Periodic connection check
+  setInterval(checkConnection, 5000);
+  checkConnection();
+
+})();
+</script>
+</body>
+</html>
